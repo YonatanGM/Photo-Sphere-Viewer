@@ -4,7 +4,6 @@ import { PSVError } from '../PSVError';
 import { type Viewer } from '../Viewer';
 import { AbstractAdapter, AdapterConstructor, adapterInterop } from './AbstractAdapter';
 import { VIEWER_DATA } from '../data/constants';
-import { PanoramaLoadedEvent } from '../events';
 
 const ADAPTER_ID = VIEWER_DATA + '_adapterId';
 
@@ -31,7 +30,6 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
     static override readonly VERSION = PKG_VERSION;
 
     private readonly adapters: Record<string, AbstractAdapter<any, any, any, Object3D>> = {};
-    private currentAdapter: string;
 
     static withConfig(config: MultiAdapterConfig): [AdapterConstructor, any] {
         return [MultiAdapter, config];
@@ -77,10 +75,6 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
     }
 
     override init(): void {
-        this.viewer.addEventListener(PanoramaLoadedEvent.type, ({ data }) => {
-            this.currentAdapter = Object.keys(data.panorama)[0];
-        });
-
         Object.values(this.adapters).forEach(adapter => adapter.init?.());
     }
 
@@ -89,6 +83,9 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
     }
 
     override getDownloadUrl(panorama: MultiAdapterPanorama): string {
+        if (!panorama) {
+            return null;
+        }
         const adapter = this.getAdapter(panorama);
         return adapter.getDownloadUrl(unwrapPanorama(panorama));
     }
@@ -103,14 +100,18 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
         return adapter.supportsPreload(unwrapPanorama(panorama));
     }
 
-    override textureCoordsToSphericalCoords(point: PanoramaPosition, data: MultiAdapterTextureData): Position {
-        const adapter = this.getAdapter(this.currentAdapter);
-        return adapter.textureCoordsToSphericalCoords(point, unwrapTextureData(data));
+    /**
+     * DataHelper passes the panoData of the displayed texture, which only changes once a transition is complete,
+     * so the adapter is taken from the same texture data
+     */
+    override textureCoordsToSphericalCoords(point: PanoramaPosition, panoData: any): Position {
+        const adapter = this.getAdapter(this.viewer.state.textureData.panorama);
+        return adapter.textureCoordsToSphericalCoords(point, panoData);
     }
 
-    override sphericalCoordsToTextureCoords(position: Position, data: MultiAdapterTextureData): PanoramaPosition {
-        const adapter = this.getAdapter(this.currentAdapter);
-        return adapter.sphericalCoordsToTextureCoords(position, unwrapTextureData(data));
+    override sphericalCoordsToTextureCoords(position: Position, panoData: any): PanoramaPosition {
+        const adapter = this.getAdapter(this.viewer.state.textureData.panorama);
+        return adapter.sphericalCoordsToTextureCoords(position, panoData);
     }
 
     override loadTexture(multiPanorama: MultiAdapterPanorama, loader?: boolean): Promise<MultiAdapterTextureData> {

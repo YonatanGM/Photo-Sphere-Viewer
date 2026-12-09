@@ -26,7 +26,7 @@ export class DualFisheyeAdapter extends AbstractAdapter<string | DualFisheyePano
     }
 
     override getDownloadUrl(panorama: string | DualFisheyePanorama) {
-        return typeof panorama === 'object' ? panorama.path : panorama;
+        return typeof panorama === 'string' ? panorama : (panorama?.path ?? null);
     }
 
     override supportsTransition() {

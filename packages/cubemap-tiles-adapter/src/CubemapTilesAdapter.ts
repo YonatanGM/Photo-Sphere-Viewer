@@ -78,6 +78,10 @@ export class CubemapTilesAdapter extends AbstractAdapter<
         materials: [] as MeshBasicMaterial[],
         errorMaterial: null as MeshBasicMaterial,
         inTransition: false,
+        /** panorama currently displayed by this adapter */
+        panorama: null as CubemapTilesPanorama | CubemapMultiTilesPanorama,
+        /** panorama this adapter is transitioning to */
+        nextPanorama: null as CubemapTilesPanorama | CubemapMultiTilesPanorama,
     };
 
     // @internal
@@ -144,10 +148,16 @@ export class CubemapTilesAdapter extends AbstractAdapter<
                 break;
 
             case events.TransitionDoneEvent.type:
+                // ignore transitions to panoramas of other adapters (see MultiAdapter)
+                if (!this.state.inTransition) {
+                    break;
+                }
                 this.state.inTransition = false;
                 if ((e as events.TransitionDoneEvent).completed) {
+                    this.state.panorama = this.state.nextPanorama;
                     this.__switchMesh(this.viewer.renderer.mesh as Group);
                 }
+                this.state.nextPanorama = null;
                 break;
         }
     }
@@ -275,7 +285,9 @@ export class CubemapTilesAdapter extends AbstractAdapter<
 
         if (transition) {
             this.state.inTransition = true;
+            this.state.nextPanorama = textureData.panorama;
         } else {
+            this.state.panorama = textureData.panorama;
             this.__switchMesh(group);
         }
     }
@@ -291,6 +303,13 @@ export class CubemapTilesAdapter extends AbstractAdapter<
 
     disposeMesh(group: Group) {
         const [baseMesh, tilesMesh] = meshes(group);
+
+        // the displayed mesh is removed: stop loading tiles until another mesh of this adapter is displayed
+        if (tilesMesh.geometry === this.state.geom) {
+            this.queue.clear();
+            this.state.geom = null;
+            this.state.panorama = null;
+        }
 
         baseMesh.geometry.dispose();
         baseMesh.material.forEach(m => m.dispose());
@@ -310,9 +329,7 @@ export class CubemapTilesAdapter extends AbstractAdapter<
             return;
         }
 
-        // compat with MultiAdapter
-        const panorama: CubemapTilesPanorama | CubemapMultiTilesPanorama
-            = this.viewer.config.panorama[CubemapTilesAdapter.id] ?? this.viewer.config.panorama;
+        const panorama = this.state.panorama;
         const tileConfig = getTileConfig(panorama, this.viewer.state.hFov, this.viewer.state.vFov, this.viewer.state.size, { CUBE_SEGMENTS });
 
         const verticesPosition = this.state.geom.getAttribute(ATTR_POSITION) as BufferAttribute;

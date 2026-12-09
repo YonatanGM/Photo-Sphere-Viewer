@@ -114,6 +114,10 @@ export class EquirectangularTilesAdapter extends AbstractAdapter<
         materials: [] as MeshBasicMaterial[],
         errorMaterial: null as MeshBasicMaterial,
         inTransition: false,
+        /** panorama currently displayed by this adapter */
+        panorama: null as EquirectangularTilesPanorama | EquirectangularMultiTilesPanorama,
+        /** panorama this adapter is transitioning to */
+        nextPanorama: null as EquirectangularTilesPanorama | EquirectangularMultiTilesPanorama,
     };
 
     // @internal
@@ -186,10 +190,16 @@ export class EquirectangularTilesAdapter extends AbstractAdapter<
                 break;
 
             case events.TransitionDoneEvent.type:
+                // ignore transitions to panoramas of other adapters (see MultiAdapter)
+                if (!this.state.inTransition) {
+                    break;
+                }
                 this.state.inTransition = false;
                 if ((e as events.TransitionDoneEvent).completed) {
+                    this.state.panorama = this.state.nextPanorama;
                     this.__switchMesh(this.viewer.renderer.mesh as Group);
                 }
+                this.state.nextPanorama = null;
                 break;
         }
     }
@@ -331,7 +341,9 @@ export class EquirectangularTilesAdapter extends AbstractAdapter<
 
         if (transition) {
             this.state.inTransition = true;
+            this.state.nextPanorama = textureData.panorama;
         } else {
+            this.state.panorama = textureData.panorama;
             this.__switchMesh(group);
         }
     }
@@ -347,6 +359,13 @@ export class EquirectangularTilesAdapter extends AbstractAdapter<
 
     disposeMesh(group: Group) {
         const [baseMesh, tilesMesh] = meshes(group);
+
+        // the displayed mesh is removed: stop loading tiles until another mesh of this adapter is displayed
+        if (tilesMesh.geometry === this.state.geom) {
+            this.queue.clear();
+            this.state.geom = null;
+            this.state.panorama = null;
+        }
 
         baseMesh.geometry.dispose();
         baseMesh.material.dispose();
@@ -366,9 +385,7 @@ export class EquirectangularTilesAdapter extends AbstractAdapter<
             return;
         }
 
-        // compat with MultiAdapter
-        const panorama: EquirectangularTilesPanorama | EquirectangularMultiTilesPanorama
-            = this.viewer.config.panorama[EquirectangularTilesAdapter.id] ?? this.viewer.config.panorama;
+        const panorama = this.state.panorama;
         const tileConfig = getTileConfig(panorama, this.viewer.state.hFov, this.viewer.state.vFov, this.viewer.state.size, this);
 
         const verticesPosition = this.state.geom.getAttribute(ATTR_POSITION) as BufferAttribute;

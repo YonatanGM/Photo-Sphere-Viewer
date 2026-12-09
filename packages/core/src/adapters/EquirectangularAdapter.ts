@@ -86,7 +86,7 @@ export class EquirectangularAdapter extends AbstractAdapter<string | Equirectang
     }
 
     override getDownloadUrl(panorama: string | EquirectangularPanorama) {
-        return typeof panorama === 'object' ? panorama.path : panorama;
+        return typeof panorama === 'string' ? panorama : (panorama?.path ?? null);
     }
 
     override supportsTransition() {
