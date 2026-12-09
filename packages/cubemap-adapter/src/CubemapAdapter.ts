@@ -26,7 +26,6 @@ const ORIGIN = new Vector3();
 export class CubemapAdapter extends AbstractAdapter<CubemapPanorama, CubemapData, Texture[], CubemapMesh> {
     static override readonly id = 'cubemap';
     static override readonly VERSION = PKG_VERSION;
-    static override readonly supportsDownload = false;
 
     static withConfig(config: CubemapAdapterConfig): [AdapterConstructor, any] {
         return [CubemapAdapter, config];

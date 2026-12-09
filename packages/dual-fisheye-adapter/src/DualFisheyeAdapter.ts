@@ -16,7 +16,6 @@ type DualFisheyeTextureData = TextureData<Texture, string | DualFisheyePanorama,
 export class DualFisheyeAdapter extends AbstractAdapter<string | DualFisheyePanorama, null, Texture, DualFisheyeMesh> {
     static override readonly id: string = 'dual-fisheye';
     static override readonly VERSION = PKG_VERSION;
-    static override readonly supportsDownload = true;
 
     static withConfig(config: DualFisheyeAdapterConfig): [AdapterConstructor, any] {
         return [DualFisheyeAdapter, config];
@@ -24,6 +23,10 @@ export class DualFisheyeAdapter extends AbstractAdapter<string | DualFisheyePano
 
     constructor(viewer: Viewer) {
         super(viewer);
+    }
+
+    override getDownloadUrl(panorama: string | DualFisheyePanorama) {
+        return typeof panorama === 'object' ? panorama.path : panorama;
     }
 
     override supportsTransition() {

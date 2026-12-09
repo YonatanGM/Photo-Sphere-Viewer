@@ -67,7 +67,6 @@ export class CubemapTilesAdapter extends AbstractAdapter<
 > {
     static override readonly id = 'cubemap-tiles';
     static override readonly VERSION = PKG_VERSION;
-    static override readonly supportsDownload = false;
 
     private readonly config: CubemapTilesAdapterConfig;
 
@@ -311,7 +310,9 @@ export class CubemapTilesAdapter extends AbstractAdapter<
             return;
         }
 
-        const panorama = this.viewer.config.panorama as CubemapTilesPanorama | CubemapMultiTilesPanorama;
+        // compat with MultiAdapter
+        const panorama: CubemapTilesPanorama | CubemapMultiTilesPanorama
+            = this.viewer.config.panorama[CubemapTilesAdapter.id] ?? this.viewer.config.panorama;
         const tileConfig = getTileConfig(panorama, this.viewer.state.hFov, this.viewer.state.vFov, this.viewer.state.size, { CUBE_SEGMENTS });
 
         const verticesPosition = this.state.geom.getAttribute(ATTR_POSITION) as BufferAttribute;

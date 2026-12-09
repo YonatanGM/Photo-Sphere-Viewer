@@ -64,7 +64,6 @@ const getConfig = getConfigParser<EquirectangularAdapterConfig>(
 export class EquirectangularAdapter extends AbstractAdapter<string | EquirectangularPanorama, PanoData, Texture, EquirectangularMesh> {
     static override readonly id: string = 'equirectangular';
     static override readonly VERSION = PKG_VERSION;
-    static override readonly supportsDownload: boolean = true;
 
     private readonly config: EquirectangularAdapterConfig;
 
@@ -84,6 +83,10 @@ export class EquirectangularAdapter extends AbstractAdapter<string | Equirectang
 
         this.SPHERE_SEGMENTS = this.config.resolution;
         this.SPHERE_HORIZONTAL_SEGMENTS = this.SPHERE_SEGMENTS / 2;
+    }
+
+    override getDownloadUrl(panorama: string | EquirectangularPanorama) {
+        return typeof panorama === 'object' ? panorama.path : panorama;
     }
 
     override supportsTransition() {
@@ -218,7 +221,7 @@ export class EquirectangularAdapter extends AbstractAdapter<string | Equirectang
         });
     }
 
-    createMesh(panoData: PanoData): EquirectangularMesh {
+    createMesh({ panoData }: Pick<EquirectangularTextureData, 'panoData'>): EquirectangularMesh {
         if (this.config.shader) {
             // Minimum tessellation that still wraps the sphere and is compatible with extreme fisheye values
             const geometry = new SphereGeometry(SPHERE_RADIUS, 32, 16).scale(-1, 1, 1);
