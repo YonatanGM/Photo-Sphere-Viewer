@@ -79,8 +79,6 @@ keypoints: [
 The usage of keypoints requires to load the [Autorotate plugin](./autorotate.md).
 :::
 
-While keypoints are defined, the `autostartDelay` and `autostartOnIdle` options of the Autorotate plugin are replaced by `0` and `false`, they are restored when the keypoints are removed.
-
 #### `progressbar`
 
 -   type: `boolean`

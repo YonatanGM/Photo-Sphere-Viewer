@@ -35,7 +35,7 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         end: null as VideoKeypoint,
         waiting: false,
         keypoints: null as VideoKeypoint[],
-        // autorotate settings replaced while keypoints are used
+        // autorotate settings replaced while a video is displayed
         autorotateConfig: null as Pick<AutorotatePlugin['config'], 'autostartDelay' | 'autostartOnIdle'>,
     };
 
@@ -211,6 +211,8 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         ['videoPlay', 'videoVolume', 'videoTime'].forEach((id) => {
             this.viewer.navbar.getButton(id, false)?.toggle(!!video);
         });
+
+        this.__overrideAutorotate(!!video);
     }
 
     private __onKeyPress(e: events.KeypressEvent) {
@@ -367,7 +369,6 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
 
         if (!keypoints) {
             this.state.keypoints = null;
-            this.__overrideAutorotate(false);
             this.__configureAutorotate();
             return;
         }
@@ -394,14 +395,17 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
             this.state.keypoints.sort((a, b) => a.time - b.time);
         }
 
-        this.__overrideAutorotate(true);
         this.__configureAutorotate();
     }
 
     /**
-     * Keypoints drive the autorotation from the start of the video, without waiting for the user to be idle
+     * With a video the autorotation starts immediately and does not restart when idle,
+     * the settings are restored for other panoramas (with MultiAdapter)
      */
     private __overrideAutorotate(override: boolean) {
+        if (!this.autorotate) {
+            return;
+        }
         if (override && !this.state.autorotateConfig) {
             const { autostartDelay, autostartOnIdle } = this.autorotate.config;
             this.state.autorotateConfig = { autostartDelay, autostartOnIdle };
