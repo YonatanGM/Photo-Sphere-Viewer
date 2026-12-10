@@ -2,6 +2,7 @@
 
 varying vec2 vUv;
 uniform sampler2D map;
+uniform float opacity;
 uniform bool equiangular;
 uniform float contCorrect;
 uniform vec2 faceWH;
@@ -16,4 +17,5 @@ void main() {
     vec2 q = equiangular ? 2. / PI * atan(2. * p) + .5 : p + .5;
     vec2 eUv = corner + q * faceWHadj;
     gl_FragColor = texture2D(map, eUv);
+    gl_FragColor.a *= opacity;
 }

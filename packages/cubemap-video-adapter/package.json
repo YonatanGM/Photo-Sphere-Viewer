@@ -20,6 +20,6 @@
   },
   "psv": {
     "title": "Photo Sphere Viewer / Cubemap Video Adapter",
-    "budget": "10kb"
+    "budget": "12kb"
   }
 }

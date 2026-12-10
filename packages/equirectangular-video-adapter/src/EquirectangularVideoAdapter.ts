@@ -84,13 +84,17 @@ export class EquirectangularVideoAdapter extends AbstractVideoAdapter<
         return this.adapter.createMesh({ panoData });
     }
 
-    setTexture(mesh: EquirectangularVideoMesh, { texture }: EquirectangularVideoTextureData) {
+    setTexture(mesh: EquirectangularVideoMesh, { texture }: EquirectangularVideoTextureData, transition: boolean) {
         if (this.config.shader) {
             (mesh.material as ShaderMaterial).uniforms.map.value = texture;
         } else {
             (mesh.material as MeshBasicMaterial).map = texture;
         }
 
-        this.switchVideo(texture);
+        this.switchVideo(texture, transition);
+    }
+
+    setTextureOpacity(mesh: EquirectangularVideoMesh, opacity: number) {
+        this.adapter.setTextureOpacity(mesh, opacity);
     }
 }

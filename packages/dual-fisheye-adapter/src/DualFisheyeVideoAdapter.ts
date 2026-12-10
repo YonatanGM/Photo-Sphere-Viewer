@@ -51,9 +51,13 @@ export class DualFisheyeVideoAdapter extends AbstractVideoAdapter<
         return this.adapter.createMesh();
     }
 
-    override setTexture(mesh: DualFisheyeMesh, { texture }: DualFisheyeVideoTextureData) {
+    override setTexture(mesh: DualFisheyeMesh, { texture }: DualFisheyeVideoTextureData, transition: boolean) {
         mesh.material.uniforms.map.value = texture;
 
-        this.switchVideo(texture);
+        this.switchVideo(texture, transition);
+    }
+
+    override setTextureOpacity(mesh: DualFisheyeMesh, opacity: number) {
+        this.adapter.setTextureOpacity(mesh, opacity);
     }
 }

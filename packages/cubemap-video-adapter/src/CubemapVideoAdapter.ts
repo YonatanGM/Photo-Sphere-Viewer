@@ -11,6 +11,7 @@ type CubemapVideoTextureData = TextureData<VideoTexture, CubemapVideoPanorama, C
 
 type ShaderUniforms = {
     map: { value: Texture };
+    opacity: { value: number };
     equiangular: { value: boolean };
     contCorrect: { value: number };
     faceWH: { value: Vector2 };
@@ -60,6 +61,7 @@ export class CubemapVideoAdapter extends AbstractVideoAdapter<CubemapVideoPanora
         const material = new ShaderMaterial({
             uniforms: {
                 map: { value: null },
+                opacity: { value: 1.0 },
                 equiangular: { value: panoData.equiangular },
                 contCorrect: { value: 1 },
                 faceWH: { value: new Vector2(1 / 3, 1 / 2) },
@@ -69,19 +71,24 @@ export class CubemapVideoAdapter extends AbstractVideoAdapter<CubemapVideoPanora
             fragmentShader: equiangularFragment,
             depthTest: false,
             depthWrite: false,
+            transparent: true,
         });
 
         return new Mesh(geometry, material);
     }
 
-    setTexture(mesh: CubemapVideoMesh, { texture }: CubemapVideoTextureData) {
+    setTexture(mesh: CubemapVideoMesh, { texture }: CubemapVideoTextureData, transition: boolean) {
         const video = texture.image as HTMLVideoElement;
         const uniforms = mesh.material.uniforms as ShaderUniforms;
 
         uniforms.map.value = texture;
         uniforms.vidWH.value.set(video.videoWidth, video.videoHeight);
 
-        this.switchVideo(texture);
+        this.switchVideo(texture, transition);
+    }
+
+    setTextureOpacity(mesh: CubemapVideoMesh, opacity: number) {
+        (mesh.material.uniforms as ShaderUniforms).opacity.value = opacity;
     }
 
     private __setUVs(geometry: BoxGeometry) {
