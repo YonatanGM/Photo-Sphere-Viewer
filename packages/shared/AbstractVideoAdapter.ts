@@ -1,5 +1,5 @@
 import type { TextureData, Viewer } from '@photo-sphere-viewer/core';
-import { AbstractAdapter, events, PSVError, utils } from '@photo-sphere-viewer/core';
+import { AbstractAdapter, PSVError, utils } from '@photo-sphere-viewer/core';
 import { BufferGeometry, Material, Mesh, VideoTexture } from 'three';
 import { createVideo } from './video-utils';
 
@@ -27,7 +27,7 @@ type VideoState = Pick<HTMLVideoElement, 'currentTime' | 'duration' | 'paused' |
 
 /**
  * Base video adapters class
- * Each texture owns its video: started by setTexture (at the end of the transition, if any), stopped by disposeTexture
+ * Each texture owns its video: started by setTexture, stopped by disposeTexture
  */
 export abstract class AbstractVideoAdapter<
     TPanorama extends AbstractVideoPanorama,
@@ -40,8 +40,6 @@ export abstract class AbstractVideoAdapter<
     private video: HTMLVideoElement;
     // state of the last video when disposed
     private lastState: VideoState;
-    // video to start once the transition is done
-    private pendingPlay: HTMLVideoElement;
     // videos created here (others belong to the user)
     private readonly ownVideos = new WeakSet<HTMLVideoElement>();
     private readonly frameCallbacks = new Map<HTMLVideoElement, number>();
@@ -50,37 +48,14 @@ export abstract class AbstractVideoAdapter<
         super(viewer);
     }
 
-    override init() {
-        super.init();
-
-        this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
-    }
-
     override destroy() {
-        this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
-
         this.frameCallbacks.forEach((_, video) => this.__stopVideo(video));
         if (this.video) {
             this.__stopVideo(this.video);
         }
         delete this.video;
-        delete this.pendingPlay;
 
         super.destroy();
-    }
-
-    /**
-     * @internal
-     */
-    handleEvent(e: Event) {
-        if (e instanceof events.TransitionDoneEvent) {
-            const video = this.pendingPlay;
-            delete this.pendingPlay;
-            // an interrupted transition already disposed its video
-            if (e.completed && video && video === this.video) {
-                this.__play(video);
-            }
-        }
     }
 
     override supportsTransition() {
@@ -120,7 +95,6 @@ export abstract class AbstractVideoAdapter<
 
     /**
      * Starts the video of a texture applied to a mesh
-     * During a transition the video waits on its first frame, so only one video plays at a time
      */
     protected switchVideo(texture: VideoTexture, transition = false) {
         const video = texture.image as HTMLVideoElement;
@@ -145,11 +119,7 @@ export abstract class AbstractVideoAdapter<
         video.volume = volume;
 
         if (!paused) {
-            if (transition) {
-                this.pendingPlay = video;
-            } else {
-                this.__play(video);
-            }
+            this.__play(video);
         }
 
         this.__watchFrames(video);
@@ -159,13 +129,9 @@ export abstract class AbstractVideoAdapter<
         const video = texture.image as HTMLVideoElement;
 
         if (video === this.video) {
-            const { currentTime, duration, muted, volume } = video;
-            const paused = video.paused && video !== this.pendingPlay;
+            const { currentTime, duration, paused, muted, volume } = video;
             this.lastState = { currentTime, duration, paused, muted, volume };
             delete this.video;
-        }
-        if (video === this.pendingPlay) {
-            delete this.pendingPlay;
         }
 
         this.__stopVideo(video);
