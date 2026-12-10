@@ -46,9 +46,6 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
             throw new PSVError('MultiAdapter: missing "adapters" config');
         }
 
-        let hasStdAdapter = false;
-        let hasVideoAdapter = false;
-
         config.adapters.forEach((adapter) => {
             if (Array.isArray(adapter)) {
                 adapter = [adapterInterop(adapter[0]), adapter[1]];
@@ -57,17 +54,6 @@ export class MultiAdapter extends AbstractAdapter<MultiAdapterPanorama, any, any
             }
 
             const adapterId = (adapter[0] as unknown as typeof AbstractAdapter).id;
-            const isVideo = adapterId.includes('video');
-
-            if ((isVideo && hasStdAdapter) || (!isVideo && hasVideoAdapter)) {
-                throw new PSVError('MultiAdapter: cannot mix video and static adapters');
-            }
-
-            if (isVideo) {
-                hasVideoAdapter = true;
-            } else {
-                hasStdAdapter = true;
-            }
 
             const adapterInst = new adapter[0](this.viewer, adapter[1]);
             this.adapters[adapterId] = adapterInst;
