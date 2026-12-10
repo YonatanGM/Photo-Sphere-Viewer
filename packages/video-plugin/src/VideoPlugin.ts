@@ -35,6 +35,8 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         end: null as VideoKeypoint,
         waiting: false,
         keypoints: null as VideoKeypoint[],
+        // autorotate settings replaced while keypoints are used
+        autorotateConfig: null as Pick<AutorotatePlugin['config'], 'autostartDelay' | 'autostartOnIdle'>,
     };
 
     // video which has the plugin's listeners
@@ -76,11 +78,6 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
 
         this.markers = this.viewer.getPlugin('markers');
         this.autorotate = this.viewer.getPlugin('autorotate');
-
-        if (this.autorotate) {
-            this.autorotate.config.autostartDelay = 0;
-            this.autorotate.config.autostartOnIdle = false;
-        }
 
         if (this.config.keypoints) {
             this.setKeypoints(this.config.keypoints);
@@ -370,6 +367,7 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
 
         if (!keypoints) {
             this.state.keypoints = null;
+            this.__overrideAutorotate(false);
             this.__configureAutorotate();
             return;
         }
@@ -396,7 +394,23 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
             this.state.keypoints.sort((a, b) => a.time - b.time);
         }
 
+        this.__overrideAutorotate(true);
         this.__configureAutorotate();
+    }
+
+    /**
+     * Keypoints drive the autorotation from the start of the video, without waiting for the user to be idle
+     */
+    private __overrideAutorotate(override: boolean) {
+        if (override && !this.state.autorotateConfig) {
+            const { autostartDelay, autostartOnIdle } = this.autorotate.config;
+            this.state.autorotateConfig = { autostartDelay, autostartOnIdle };
+            this.autorotate.config.autostartDelay = 0;
+            this.autorotate.config.autostartOnIdle = false;
+        } else if (!override && this.state.autorotateConfig) {
+            Object.assign(this.autorotate.config, this.state.autorotateConfig);
+            this.state.autorotateConfig = null;
+        }
     }
 
     private __configureAutorotate() {
@@ -411,7 +425,7 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
     }
 
     private __autorotate() {
-        if (!this.autorotate?.isEnabled() || !this.state.keypoints) {
+        if (!this.autorotate?.isEnabled() || !this.state.keypoints || !this.video) {
             return;
         }
 
