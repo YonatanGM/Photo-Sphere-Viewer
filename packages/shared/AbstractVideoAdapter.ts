@@ -1,5 +1,5 @@
 import type { TextureData, Viewer } from '@photo-sphere-viewer/core';
-import { AbstractAdapter, events, PSVError } from '@photo-sphere-viewer/core';
+import { AbstractAdapter, events, PSVError, utils } from '@photo-sphere-viewer/core';
 import { BufferGeometry, Material, Mesh, VideoTexture } from 'three';
 import { createVideo } from './video-utils';
 
@@ -78,7 +78,7 @@ export abstract class AbstractVideoAdapter<
             delete this.pendingPlay;
             // an interrupted transition already disposed its video
             if (e.completed && video && video === this.video) {
-                video.play();
+                this.__play(video);
             }
         }
     }
@@ -148,7 +148,7 @@ export abstract class AbstractVideoAdapter<
             if (transition) {
                 this.pendingPlay = video;
             } else {
-                video.play();
+                this.__play(video);
             }
         }
 
@@ -221,38 +221,85 @@ export abstract class AbstractVideoAdapter<
     }
 
     /**
+     * Starts a video, the browser may refuse to without user interaction (the video stays paused)
+     */
+    private __play(video: HTMLVideoElement) {
+        video.play().catch((err: DOMException) => {
+            // AbortError: interrupted by pause() or by a new source
+            if (err.name !== 'AbortError') {
+                utils.logWarn(`Cannot play the video: ${err.message}`);
+            }
+        });
+    }
+
+    /**
      * Resolves once the first frame is decoded
-     * Some browsers (iOS Safari) load no frame before playback: try a muted play
+     * Some browsers (iOS Safari) stop loading before the first frame until the video is played:
+     * when the loading is suspended without a frame, a muted playback is started to get one
      */
     private __firstFrame(video: HTMLVideoElement): Promise<void> {
         return new Promise((resolve, reject) => {
-            let timeout: ReturnType<typeof setTimeout>;
+            const muted = video.muted;
+            let started = false;
+            let refused = false;
 
-            const done = (err?: any) => {
-                clearTimeout(timeout);
+            const cleanup = () => {
                 video.removeEventListener('loadeddata', onData);
-                video.removeEventListener('loadedmetadata', onMetadata);
+                video.removeEventListener('suspend', onSuspend);
                 video.removeEventListener('error', onError);
-                err ? reject(err) : resolve();
             };
 
-            const onData = () => done();
-            const onError = () => done(video.error ?? new PSVError('Unable to load video'));
-            const onMetadata = () => {
-                timeout = setTimeout(() => {
-                    const muted = video.muted;
-                    video.muted = true;
-                    video.play().then(
-                        () => {
-                            video.pause();
-                            video.muted = muted;
-                        },
-                        () => {
-                            video.muted = muted;
-                            done();
-                        },
-                    );
-                }, 1000);
+            const onData = () => {
+                cleanup();
+                if (!started) {
+                    resolve();
+                    return;
+                }
+                // back to the first frame
+                video.pause();
+                video.muted = muted;
+                if (video.currentTime === 0) {
+                    resolve();
+                } else {
+                    video.addEventListener('seeked', () => resolve(), { once: true });
+                    video.currentTime = 0;
+                }
+            };
+
+            // no frame will come: continue without it if the size of the video is known
+            const giveUp = () => {
+                cleanup();
+                if (video.readyState >= video.HAVE_METADATA) {
+                    resolve();
+                } else {
+                    reject(new PSVError('The browser does not load the video before it is played, use a poster.'));
+                }
+            };
+
+            const onSuspend = () => {
+                if (started || video.readyState >= video.HAVE_CURRENT_DATA) {
+                    return;
+                }
+                if (refused) {
+                    giveUp();
+                    return;
+                }
+                started = true;
+                video.muted = true;
+                video.play().catch(() => {
+                    started = false;
+                    refused = true;
+                    video.muted = muted;
+                    // the browser may still be loading the first frame
+                    if (video.networkState === video.NETWORK_IDLE) {
+                        giveUp();
+                    }
+                });
+            };
+
+            const onError = () => {
+                cleanup();
+                reject(video.error ?? new PSVError('Unable to load video'));
             };
 
             if (video.readyState >= video.HAVE_CURRENT_DATA) {
@@ -261,11 +308,11 @@ export abstract class AbstractVideoAdapter<
             }
 
             video.addEventListener('loadeddata', onData);
-            video.addEventListener('loadedmetadata', onMetadata);
+            video.addEventListener('suspend', onSuspend);
             video.addEventListener('error', onError);
 
-            if (video.readyState >= video.HAVE_METADATA) {
-                onMetadata();
+            if (video.networkState === video.NETWORK_IDLE) {
+                onSuspend();
             }
         });
     }
