@@ -310,7 +310,8 @@ export abstract class AbstractVideoAdapter<
     /**
      * Resolves once the first frame is decoded
      * Some browsers (iOS Safari) stop loading before the first frame until the video is played:
-     * when the loading is suspended without a frame, a muted playback is started to get one
+     * when the loading is suspended without a frame, a muted playback is started to get one,
+     * if it is refused, resolves once the metadata are loaded
      */
     private __firstFrame(video: HTMLVideoElement): Promise<void> {
         return new Promise((resolve, reject) => {
@@ -320,6 +321,7 @@ export abstract class AbstractVideoAdapter<
 
             const cleanup = () => {
                 video.removeEventListener('loadeddata', onData);
+                video.removeEventListener('loadedmetadata', onMetadata);
                 video.removeEventListener('suspend', onSuspend);
                 video.removeEventListener('error', onError);
             };
@@ -341,22 +343,15 @@ export abstract class AbstractVideoAdapter<
                 }
             };
 
-            // no frame will come: continue without it if the size of the video is known
-            const giveUp = () => {
-                cleanup();
-                if (video.readyState >= video.HAVE_METADATA) {
+            const onMetadata = () => {
+                if (refused) {
+                    cleanup();
                     resolve();
-                } else {
-                    reject(new PSVError('The browser does not load the video before it is played, use a poster.'));
                 }
             };
 
             const onSuspend = () => {
-                if (started || video.readyState >= video.HAVE_CURRENT_DATA) {
-                    return;
-                }
-                if (refused) {
-                    giveUp();
+                if (started || refused || video.readyState >= video.HAVE_CURRENT_DATA) {
                     return;
                 }
                 started = true;
@@ -365,9 +360,8 @@ export abstract class AbstractVideoAdapter<
                     started = false;
                     refused = true;
                     video.muted = muted;
-                    // the browser may still be loading the first frame
-                    if (video.networkState === video.NETWORK_IDLE) {
-                        giveUp();
+                    if (video.readyState >= video.HAVE_METADATA) {
+                        onMetadata();
                     }
                 });
             };
@@ -383,6 +377,7 @@ export abstract class AbstractVideoAdapter<
             }
 
             video.addEventListener('loadeddata', onData);
+            video.addEventListener('loadedmetadata', onMetadata);
             video.addEventListener('suspend', onSuspend);
             video.addEventListener('error', onError);
 

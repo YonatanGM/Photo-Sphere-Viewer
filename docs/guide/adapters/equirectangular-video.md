@@ -101,7 +101,7 @@ const viewer = new Viewer({
 
 Path of an image of the first frame of the video, with the same layout. It is displayed until the video has loaded its first frame, so the panorama is displayed (and the transition starts) as soon as the poster is loaded.
 
-A poster is recommended because some browsers (Safari on iOS) do not load any frame of a video before it is played. Without a poster the adapter briefly plays the video, muted, to get its first frame, which the browser can refuse (low power mode).
+A poster is recommended because some browsers (Safari on iOS) do not load any frame of a video before it is played. Without a poster the adapter briefly plays the video, muted, to get its first frame, which the browser can refuse (low power mode): the transition then starts without the first frame.
 
 ```bash
 ffmpeg -i video.mp4 -frames:v 1 -q:v 2 poster.jpg
