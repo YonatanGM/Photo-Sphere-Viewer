@@ -1,5 +1,5 @@
 import type { Navbar } from '@photo-sphere-viewer/core';
-import { AbstractButton } from '@photo-sphere-viewer/core';
+import { AbstractButton, events } from '@photo-sphere-viewer/core';
 import { PlayPauseEvent } from '../events';
 import pauseIcon from '../icons/pause.svg';
 import playIcon from '../icons/play.svg';
@@ -23,11 +23,19 @@ export class PlayPauseButton extends AbstractButton {
 
         this.plugin = this.viewer.getPlugin('video');
 
-        this.plugin?.addEventListener(PlayPauseEvent.type, this);
+        if (this.plugin) {
+            this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
+            this.plugin.addEventListener(PlayPauseEvent.type, this);
+        }
     }
 
     override destroy() {
-        this.plugin?.removeEventListener(PlayPauseEvent.type, this);
+        if (this.plugin) {
+            this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
+            this.plugin.removeEventListener(PlayPauseEvent.type, this);
+        }
 
         super.destroy();
     }
@@ -37,8 +45,12 @@ export class PlayPauseButton extends AbstractButton {
     }
 
     handleEvent(e: Event) {
-        if (e instanceof PlayPauseEvent) {
-            this.toggleActive(e.playing);
+        switch (e.type) {
+            case events.PanoramaLoadedEvent.type:
+            case events.TransitionDoneEvent.type:
+            case PlayPauseEvent.type:
+                this.toggleActive(this.plugin.isPlaying());
+                break;
         }
     }
 

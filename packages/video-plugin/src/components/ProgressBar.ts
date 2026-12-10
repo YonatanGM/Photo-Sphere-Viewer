@@ -44,6 +44,7 @@ export class ProgressBar extends AbstractComponent {
         );
 
         this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
         this.plugin.addEventListener(BufferEvent.type, this);
         this.plugin.addEventListener(ProgressEvent.type, this);
 
@@ -54,6 +55,7 @@ export class ProgressBar extends AbstractComponent {
 
     override destroy() {
         this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
         this.plugin.removeEventListener(BufferEvent.type, this);
         this.plugin.removeEventListener(ProgressEvent.type, this);
 
@@ -72,6 +74,7 @@ export class ProgressBar extends AbstractComponent {
     handleEvent(e: Event) {
         switch (e.type) {
             case events.PanoramaLoadedEvent.type:
+            case events.TransitionDoneEvent.type:
             case BufferEvent.type:
             case ProgressEvent.type:
                 this.bufferElt.style.width = `${this.plugin.getBufferProgress() * 100}%`;

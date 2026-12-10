@@ -37,7 +37,8 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         keypoints: null as VideoKeypoint[],
     };
 
-    private video?: HTMLVideoElement;
+    // video which has the plugin's listeners
+    private boundVideo?: HTMLVideoElement;
     private progressbar?: ProgressBar;
     private overlay?: PauseOverlay;
 
@@ -89,6 +90,7 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         this.autorotate?.addEventListener('autorotate', this);
         this.viewer.addEventListener(events.BeforeRenderEvent.type, this);
         this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
         this.viewer.addEventListener(events.KeypressEvent.type, this);
     }
 
@@ -99,6 +101,7 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         this.autorotate?.removeEventListener('autorotate', this);
         this.viewer.removeEventListener(events.BeforeRenderEvent.type, this);
         this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
         this.viewer.removeEventListener(events.KeypressEvent.type, this);
 
         delete this.progressbar;
@@ -120,8 +123,8 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
                 this.__configureAutorotate();
                 break;
             case events.PanoramaLoadedEvent.type:
-                this.__bindVideo((e as events.PanoramaLoadedEvent).data);
-                this.progressbar?.show();
+            case events.TransitionDoneEvent.type:
+                this.__bindVideo();
                 break;
             case events.KeypressEvent.type:
                 this.__onKeyPress(e as events.KeypressEvent);
@@ -158,34 +161,73 @@ export class VideoPlugin extends AbstractConfigurablePlugin<
         }
     }
 
-    private __bindVideo(textureData: TextureData) {
-        if (this.video) {
-            this.video.removeEventListener('play', this);
-            this.video.removeEventListener('pause', this);
-            this.video.removeEventListener('progress', this);
-            this.video.removeEventListener('volumechange', this);
-            this.video.removeEventListener('timeupdate', this);
-            this.video.removeEventListener('playing', this);
-            this.video.removeEventListener('waiting', this);
+    /**
+     * Video of the displayed panorama
+     * (with a transition the new panorama is displayed once it is done, with MultiAdapter it may not be a video)
+     */
+    private get video(): HTMLVideoElement | null {
+        const image = (this.viewer.state.textureData as TextureData<Texture<unknown>>)?.texture?.image;
+        return image instanceof HTMLVideoElement ? image : null;
+    }
+
+    /**
+     * Moves the listeners to the video of the displayed panorama
+     */
+    private __bindVideo() {
+        const video = this.video;
+
+        if (video === this.boundVideo) {
+            return;
         }
 
-        this.video = (textureData as TextureData<Texture<HTMLVideoElement>>).texture.image;
+        if (this.boundVideo) {
+            this.boundVideo.removeEventListener('play', this);
+            this.boundVideo.removeEventListener('pause', this);
+            this.boundVideo.removeEventListener('progress', this);
+            this.boundVideo.removeEventListener('volumechange', this);
+            this.boundVideo.removeEventListener('timeupdate', this);
+            this.boundVideo.removeEventListener('playing', this);
+            this.boundVideo.removeEventListener('waiting', this);
+        }
+
+        this.boundVideo = video;
         this.state.waiting = false;
 
-        this.video.addEventListener('play', this);
-        this.video.addEventListener('pause', this);
-        this.video.addEventListener('progress', this);
-        this.video.addEventListener('volumechange', this);
-        this.video.addEventListener('timeupdate', this);
-        this.video.addEventListener('playing', this);
-        this.video.addEventListener('waiting', this);
+        if (video) {
+            video.addEventListener('play', this);
+            video.addEventListener('pause', this);
+            video.addEventListener('progress', this);
+            video.addEventListener('volumechange', this);
+            video.addEventListener('timeupdate', this);
+            video.addEventListener('playing', this);
+            video.addEventListener('waiting', this);
+        }
+
+        // only show the video controls for videos
+        if (video) {
+            this.progressbar?.show();
+            this.overlay?.show();
+        } else {
+            this.progressbar?.hide();
+            this.overlay?.hide();
+        }
+        ['videoPlay', 'videoVolume', 'videoTime'].forEach((id) => {
+            this.viewer.navbar.getButton(id, false)?.toggle(!!video);
+        });
     }
 
     private __onKeyPress(e: events.KeypressEvent) {
-        if (e.matches(CONSTANTS.KEY_CODES.Space)) {
+        if (this.video && e.matches(CONSTANTS.KEY_CODES.Space)) {
             this.playPause();
             e.preventDefault();
         }
+    }
+
+    /**
+     * Checks if the displayed panorama is a video
+     */
+    hasVideo(): boolean {
+        return !!this.video;
     }
 
     /**

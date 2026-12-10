@@ -28,6 +28,7 @@ export class TimeCaption extends AbstractButton {
 
         if (this.plugin) {
             this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
             this.plugin.addEventListener(ProgressEvent.type, this);
         }
     }
@@ -35,6 +36,7 @@ export class TimeCaption extends AbstractButton {
     override destroy() {
         if (this.plugin) {
             this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
             this.plugin.removeEventListener(ProgressEvent.type, this);
         }
 
@@ -46,6 +48,7 @@ export class TimeCaption extends AbstractButton {
     handleEvent(e: Event) {
         switch (e.type) {
             case events.PanoramaLoadedEvent.type:
+            case events.TransitionDoneEvent.type:
             case ProgressEvent.type: {
                 let caption = `<strong>${formatTime(this.plugin.getTime())}</strong>`;
                 if (isFinite(this.plugin.getDuration())) {

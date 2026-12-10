@@ -57,6 +57,7 @@ export class VolumeButton extends AbstractButton {
             );
 
             this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
             this.plugin.addEventListener(PlayPauseEvent.type, this);
             this.plugin.addEventListener(VolumeChangeEvent.type, this);
 
@@ -67,6 +68,7 @@ export class VolumeButton extends AbstractButton {
     override destroy() {
         if (this.plugin) {
             this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+            this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
             this.plugin.removeEventListener(PlayPauseEvent.type, this);
             this.plugin.removeEventListener(VolumeChangeEvent.type, this);
         }
@@ -83,6 +85,7 @@ export class VolumeButton extends AbstractButton {
     handleEvent(e: Event) {
         switch (e.type) {
             case events.PanoramaLoadedEvent.type:
+            case events.TransitionDoneEvent.type:
             case PlayPauseEvent.type:
             case VolumeChangeEvent.type:
                 this.__setVolume(this.plugin.getVolume());

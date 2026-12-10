@@ -21,12 +21,14 @@ export class PauseOverlay extends AbstractComponent {
         this.container.appendChild(this.button);
 
         this.viewer.addEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.addEventListener(events.TransitionDoneEvent.type, this);
         this.plugin.addEventListener(PlayPauseEvent.type, this);
         this.button.addEventListener('click', this);
     }
 
     override destroy() {
         this.viewer.removeEventListener(events.PanoramaLoadedEvent.type, this);
+        this.viewer.removeEventListener(events.TransitionDoneEvent.type, this);
         this.plugin.removeEventListener(PlayPauseEvent.type, this);
 
         super.destroy();
@@ -35,6 +37,7 @@ export class PauseOverlay extends AbstractComponent {
     handleEvent(e: Event) {
         switch (e.type) {
             case events.PanoramaLoadedEvent.type:
+            case events.TransitionDoneEvent.type:
             case PlayPauseEvent.type:
                 utils.toggleClass(this.button, 'psv-video-bigbutton--pause', !this.plugin.isPlaying());
                 break;
