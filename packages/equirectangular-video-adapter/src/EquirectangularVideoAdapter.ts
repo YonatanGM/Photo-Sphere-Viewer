@@ -1,11 +1,11 @@
-import type { AdapterConstructor, PanoData, PanoramaPosition, Position, TextureData, Viewer } from '@photo-sphere-viewer/core';
-import { EquirectangularAdapter, utils } from '@photo-sphere-viewer/core';
-import { Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, VideoTexture } from 'three';
-import { AbstractVideoAdapter } from '../../shared/AbstractVideoAdapter';
+import type { AdapterConstructor, PanoData, PanoramaPosition, Position, Viewer } from '@photo-sphere-viewer/core';
+import { EquirectangularAdapter, PSVError, utils } from '@photo-sphere-viewer/core';
+import { Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Texture } from 'three';
+import { AbstractVideoAdapter, AbstractVideoTextureData } from '../../shared/AbstractVideoAdapter';
 import { EquirectangularVideoAdapterConfig, EquirectangularVideoPanorama } from './model';
 
 type EquirectangularVideoMesh = Mesh<SphereGeometry, MeshBasicMaterial | ShaderMaterial>;
-type EquirectangularVideoTextureData = TextureData<VideoTexture, EquirectangularVideoPanorama, PanoData>;
+type EquirectangularVideoTextureData = AbstractVideoTextureData<EquirectangularVideoPanorama, PanoData>;
 
 const getConfig = utils.getConfigParser<EquirectangularVideoAdapterConfig>({
     shader: false,
@@ -62,36 +62,38 @@ export class EquirectangularVideoAdapter extends AbstractVideoAdapter<
 
     override async loadTexture(
         panorama: EquirectangularVideoPanorama,
-        _?: boolean,
+        loader?: boolean,
         newPanoData?: any,
     ): Promise<EquirectangularVideoTextureData> {
-        const { texture } = await super.loadTexture(panorama);
-        const video: HTMLVideoElement = texture.image;
-
         if (panorama.data) {
             newPanoData = panorama.data;
         }
-        if (typeof newPanoData === 'function') {
-            newPanoData = newPanoData(video);
+        if (typeof newPanoData === 'function' && panorama.poster) {
+            throw new PSVError('Video data cannot be a function when using a poster.');
         }
 
-        const panoData = utils.mergePanoData(video.videoWidth, video.videoHeight, newPanoData);
+        // with a poster, the size is the poster's
+        const { texture, poster, width, height } = await this.loadVideoTexture(panorama, loader);
 
-        return { panorama, texture, panoData };
+        if (typeof newPanoData === 'function') {
+            newPanoData = newPanoData(texture.image);
+        }
+
+        const panoData = utils.mergePanoData(width, height, newPanoData);
+
+        return { panorama, texture, poster, panoData };
     }
 
     createMesh({ panoData }: EquirectangularVideoTextureData): EquirectangularVideoMesh {
         return this.adapter.createMesh({ panoData });
     }
 
-    setTexture(mesh: EquirectangularVideoMesh, { texture }: EquirectangularVideoTextureData, transition: boolean) {
+    protected applyTexture(mesh: EquirectangularVideoMesh, texture: Texture) {
         if (this.config.shader) {
             (mesh.material as ShaderMaterial).uniforms.map.value = texture;
         } else {
             (mesh.material as MeshBasicMaterial).map = texture;
         }
-
-        this.switchVideo(texture, transition);
     }
 
     setTextureOpacity(mesh: EquirectangularVideoMesh, opacity: number) {

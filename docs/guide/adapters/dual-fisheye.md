@@ -62,6 +62,8 @@ to support other cameras. Feel free to open an issue with some examples files.
 
 The panorama is expected to have the two fisheye images side by side.
 
+The video adapter accepts an object with a `source` and an optional `poster`, see the [equirectangular video adapter](./equirectangular-video.md#poster).
+
 ![](/images/dualfisheye.jpg)
 
 ::: tip Video files

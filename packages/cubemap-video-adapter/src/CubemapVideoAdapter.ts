@@ -1,13 +1,13 @@
-import type { AdapterConstructor, TextureData, Viewer } from '@photo-sphere-viewer/core';
+import type { AdapterConstructor, Viewer } from '@photo-sphere-viewer/core';
 import { CONSTANTS, utils } from '@photo-sphere-viewer/core';
-import { BoxGeometry, BufferAttribute, Mesh, ShaderMaterial, Texture, Vector2, VideoTexture } from 'three';
-import { AbstractVideoAdapter } from '../../shared/AbstractVideoAdapter';
+import { BoxGeometry, BufferAttribute, Mesh, ShaderMaterial, Texture, Vector2 } from 'three';
+import { AbstractVideoAdapter, AbstractVideoTextureData } from '../../shared/AbstractVideoAdapter';
 import { CubemapVideoAdapterConfig, CubemapVideoData, CubemapVideoPanorama } from './model';
 import equiangularFragment from './shaders/equiangular.fragment.glsl';
 import equiangularVertex from './shaders/equiangular.vertex.glsl';
 
 type CubemapVideoMesh = Mesh<BoxGeometry, ShaderMaterial>;
-type CubemapVideoTextureData = TextureData<VideoTexture, CubemapVideoPanorama, CubemapVideoData>;
+type CubemapVideoTextureData = AbstractVideoTextureData<CubemapVideoPanorama, CubemapVideoData>;
 
 type ShaderUniforms = {
     map: { value: Texture };
@@ -42,15 +42,15 @@ export class CubemapVideoAdapter extends AbstractVideoAdapter<CubemapVideoPanora
         this.config = getConfig(config);
     }
 
-    override async loadTexture(panorama: CubemapVideoPanorama): Promise<CubemapVideoTextureData> {
-        const { texture } = await super.loadTexture(panorama);
+    override async loadTexture(panorama: CubemapVideoPanorama, loader?: boolean): Promise<CubemapVideoTextureData> {
+        const { texture, poster } = await this.loadVideoTexture(panorama, loader);
 
         const panoData: CubemapVideoData = {
             isCubemap: true,
             equiangular: panorama.equiangular ?? true,
         };
 
-        return { panorama, texture, panoData };
+        return { panorama, texture, poster, panoData };
     }
 
     createMesh({ panoData }: CubemapVideoTextureData): CubemapVideoMesh {
@@ -77,14 +77,16 @@ export class CubemapVideoAdapter extends AbstractVideoAdapter<CubemapVideoPanora
         return new Mesh(geometry, material);
     }
 
-    setTexture(mesh: CubemapVideoMesh, { texture }: CubemapVideoTextureData, transition: boolean) {
-        const video = texture.image as HTMLVideoElement;
+    protected applyTexture(mesh: CubemapVideoMesh, texture: Texture) {
+        const image = texture.image as HTMLVideoElement | HTMLImageElement | HTMLCanvasElement;
         const uniforms = mesh.material.uniforms as ShaderUniforms;
 
         uniforms.map.value = texture;
-        uniforms.vidWH.value.set(video.videoWidth, video.videoHeight);
-
-        this.switchVideo(texture, transition);
+        if (image instanceof HTMLVideoElement) {
+            uniforms.vidWH.value.set(image.videoWidth, image.videoHeight);
+        } else {
+            uniforms.vidWH.value.set(image.width, image.height);
+        }
     }
 
     setTextureOpacity(mesh: CubemapVideoMesh, opacity: number) {

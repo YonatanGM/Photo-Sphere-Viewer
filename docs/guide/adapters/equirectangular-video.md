@@ -95,6 +95,18 @@ const viewer = new Viewer({
 });
 ```
 
+#### `poster`
+
+-   type: `string`
+
+Path of an image of the first frame of the video, with the same layout. It is displayed until the video has loaded its first frame, so the panorama is displayed (and the transition starts) as soon as the poster is loaded.
+
+A poster is recommended because some browsers (Safari on iOS) do not load any frame of a video before it is played. Without a poster the adapter briefly plays the video, muted, to get its first frame, which the browser can refuse (low power mode).
+
+```bash
+ffmpeg -i video.mp4 -frames:v 1 -q:v 2 poster.jpg
+```
+
 #### `data`
 
 -   type: `object | function<Video, PanoData>`
@@ -112,3 +124,5 @@ panorama: {
     },
 }
 ```
+
+When `data` is used with a `poster`, the poster must have the same size as the video and `data` cannot be a function.

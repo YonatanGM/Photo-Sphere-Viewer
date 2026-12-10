@@ -1,11 +1,9 @@
-import type { AdapterConstructor, TextureData, Viewer } from '@photo-sphere-viewer/core';
+import type { AdapterConstructor, Viewer } from '@photo-sphere-viewer/core';
 import { utils } from '@photo-sphere-viewer/core';
-import { VideoTexture } from 'three';
+import { Texture } from 'three';
 import { AbstractVideoAdapter } from '../../shared/AbstractVideoAdapter';
 import { DualFisheyeAdapter, DualFisheyeMesh } from './DualFisheyeAdapter';
 import { DualFisheyeVideoAdapterConfig, DualFisheyeVideoPanorama } from './model';
-
-type DualFisheyeVideoTextureData = TextureData<VideoTexture, DualFisheyeVideoPanorama, null>;
 
 const getConfig = utils.getConfigParser<DualFisheyeVideoAdapterConfig>({
     autoplay: false,
@@ -51,10 +49,8 @@ export class DualFisheyeVideoAdapter extends AbstractVideoAdapter<
         return this.adapter.createMesh();
     }
 
-    override setTexture(mesh: DualFisheyeMesh, { texture }: DualFisheyeVideoTextureData, transition: boolean) {
+    protected applyTexture(mesh: DualFisheyeMesh, texture: Texture) {
         mesh.material.uniforms.map.value = texture;
-
-        this.switchVideo(texture, transition);
     }
 
     override setTextureOpacity(mesh: DualFisheyeMesh, opacity: number) {

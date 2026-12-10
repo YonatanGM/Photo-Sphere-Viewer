@@ -73,6 +73,18 @@ Path of the video file. The video must not be larger than 4096 pixels or it won'
 
 It can also be an existing `MediaStream`, for example to display the feed of an USB 360° camera, or a pre-existing `HTMLVideoElement` for more control over video playback.
 
+#### `poster`
+
+-   type: `string`
+
+Path of an image of the first frame of the video, with the same layout. It is displayed until the video has loaded its first frame, so the panorama is displayed (and the transition starts) as soon as the poster is loaded.
+
+A poster is recommended because some browsers (Safari on iOS) do not load any frame of a video before it is played. Without a poster the adapter briefly plays the video, muted, to get its first frame, which the browser can refuse (low power mode).
+
+```bash
+ffmpeg -i video.mp4 -frames:v 1 -q:v 2 poster.jpg
+```
+
 #### `equiangular`
 
 -   type: `boolean`
