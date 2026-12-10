@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>PhotoSphereViewer</title>
+
+        <link rel="stylesheet" href="/dist/core/index.css" />
+        <link rel="stylesheet" href="/dist/video-plugin/index.css" />
+        <link rel="stylesheet" href="/style.css" />
+    </head>
+    <body>
+        <div id="photosphere"></div>
+
+        <script type="importmap">
+            {
+                "imports": {
+                    "three": "/node_modules/three/build/three.module.js",
+                    "@photo-sphere-viewer/core": "/dist/core/index.module.js",
+                    "@photo-sphere-viewer/autorotate-plugin": "/dist/autorotate-plugin/index.module.js",
+                    "@photo-sphere-viewer/cubemap-video-adapter": "/dist/cubemap-video-adapter/index.module.js",
+                    "@photo-sphere-viewer/equirectangular-video-adapter": "/dist/equirectangular-video-adapter/index.module.js",
+                    "@photo-sphere-viewer/video-plugin": "/dist/video-plugin/index.module.js"
+                }
+            }
+        </script>
+
+        <script type="module">
+            import { EquirectangularAdapter, MultiAdapter, Viewer } from '@photo-sphere-viewer/core';
+            import { AutorotatePlugin } from '@photo-sphere-viewer/autorotate-plugin';
+            import { CubemapVideoAdapter } from '@photo-sphere-viewer/cubemap-video-adapter';
+            import { EquirectangularVideoAdapter } from '@photo-sphere-viewer/equirectangular-video-adapter';
+            import { VideoPlugin } from '@photo-sphere-viewer/video-plugin';
+
+            const baseUrl = 'https://photo-sphere-viewer-data.netlify.app/assets/';
+
+            const urlParams = new URLSearchParams(window.location.search);
+
+            // ?single=true: only the equirectangular video adapter, otherwise photos and videos with MultiAdapter
+            const single = urlParams.get('single') === 'true';
+            const videoConfig = { autoplay: urlParams.get('autoplay') !== 'false', muted: true };
+
+            const viewer = new Viewer({
+                container: 'photosphere',
+                adapter: single
+                    ? EquirectangularVideoAdapter.withConfig(videoConfig)
+                    : MultiAdapter.withConfig({
+                        adapters: [
+                            EquirectangularAdapter,
+                            EquirectangularVideoAdapter.withConfig(videoConfig),
+                            CubemapVideoAdapter.withConfig(videoConfig),
+                        ],
+                    }),
+                panorama: single
+                    ? { source: baseUrl + 'equirectangular-video/Ayutthaya_SD.mp4' }
+                    : { equirectangular: baseUrl + 'sphere-small.jpg' },
+                navbar: 'autorotate video zoom caption fullscreen',
+                plugins: [
+                    ...(urlParams.get('autorotate') === 'true' ? [AutorotatePlugin] : []),
+                    VideoPlugin,
+                ],
+            });
+
+            window.viewer = viewer;
+            window.baseUrl = baseUrl;
+        </script>
+    </body>
+</html>
